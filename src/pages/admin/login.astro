@@ -1,0 +1,163 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getProfile } from '../../lib/db';
+import { isAuthConfigured } from '../../lib/env';
+
+if (Astro.locals.isAuthenticated) {
+  return Astro.redirect('/admin', 302);
+}
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+
+const profile = getProfile();
+const authReady = isAuthConfigured();
+---
+
+<BaseLayout title={`Sign in · ${profile.name}`} noIndex={true}>
+  <main class="relative flex min-h-dvh items-center justify-center px-4 py-12">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.04),transparent_70%)]"
+    />
+
+    <div class="relative w-full max-w-sm">
+      <div class="rounded-2xl border border-[#27272A] bg-[#111113] p-6 sm:p-7">
+        <div class="mb-6">
+          <p class="text-xs font-medium tracking-wide text-[#71717A] uppercase">
+            Bonsai Admin
+          </p>
+          <h1 class="mt-1.5 text-lg font-semibold tracking-tight text-[#FAFAFA]">
+            Sign in to {profile.name}
+          </h1>
+          <p class="mt-1 text-xs text-[#A1A1AA]">
+            Manage your profile, links, and analytics.
+          </p>
+        </div>
+
+        {
+          !authReady && (
+            <div class="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+              Set <code class="font-mono">ADMIN_USER</code>,{' '}
+              <code class="font-mono">ADMIN_PASSWORD</code>, and{' '}
+              <code class="font-mono">SESSION_SECRET</code> in your environment.
+            </div>
+          )
+        }
+
+        <div
+          id="login-error"
+          role="alert"
+          class="mb-4 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300"
+        />
+
+        <form id="login-form" method="post" action="/api/auth/login" class="space-y-4">
+          <div>
+            <label
+              for="username"
+              class="mb-1.5 block text-xs font-medium text-[#A1A1AA]"
+            >
+              Username
+            </label>
+            <input
+              id="username"
+              name="username"
+              type="text"
+              autocomplete="username"
+              required
+              autofocus
+              class="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-2 text-sm text-[#FAFAFA] placeholder-[#52525B] transition-colors focus:border-[#52525B] focus:outline-none"
+              placeholder="admin"
+            />
+          </div>
+
+          <div>
+            <label
+              for="password"
+              class="mb-1.5 block text-xs font-medium text-[#A1A1AA]"
+            >
+              Password
+            </label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              autocomplete="current-password"
+              required
+              class="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-2 text-sm text-[#FAFAFA] placeholder-[#52525B] transition-colors focus:border-[#52525B] focus:outline-none"
+              placeholder="••••••••"
+            />
+          </div>
+
+          <button
+            id="login-submit"
+            type="submit"
+            class="mt-1 inline-flex w-full cursor-pointer items-center justify-center rounded-lg bg-[#FAFAFA] px-4 py-2 text-sm font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Sign in
+          </button>
+        </form>
+      </div>
+
+      <div class="mt-5 text-center">
+        <a
+          href="/"
+          class="text-xs text-[#71717A] transition-colors hover:text-[#A1A1AA]"
+        >
+          ← Back to public page
+        </a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById('login-form') as HTMLFormElement | null;
+    const submitBtn = document.getElementById('login-submit') as HTMLButtonElement | null;
+    const errorBox = document.getElementById('login-error') as HTMLDivElement | null;
+    const usernameInput = document.getElementById('username') as HTMLInputElement | null;
+    const passwordInput = document.getElementById('password') as HTMLInputElement | null;
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!submitBtn || !errorBox || !usernameInput || !passwordInput) return;
+
+      errorBox.classList.add('hidden');
+      errorBox.textContent = '';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Signing in…';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            username: usernameInput.value.trim(),
+            password: passwordInput.value,
+          }),
+        });
+
+        const data = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          redirectTo?: string;
+        };
+
+        if (!res.ok) {
+          errorBox.textContent = data.error || 'Unable to sign in.';
+          errorBox.classList.remove('hidden');
+          return;
+        }
+
+        window.location.assign(data.redirectTo || '/admin');
+      } catch {
+        errorBox.textContent = 'Network error. Please try again.';
+        errorBox.classList.remove('hidden');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign in';
+      }
+    });
+  </script>
+</BaseLayout>

@@ -1,0 +1,63 @@
+---
+import '../styles/global.css';
+
+interface OpenGraphMeta {
+  title: string;
+  description: string;
+  image?: string;
+  type: string;
+  url: string;
+}
+
+interface Props {
+  title: string;
+  description?: string;
+  og?: OpenGraphMeta;
+  noIndex?: boolean;
+}
+
+const { title, description, og, noIndex = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#09090B" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {noIndex && <meta name="robots" content="noindex, nofollow" />}
+
+    {
+      og && (
+        <>
+          <meta property="og:title" content={og.title} />
+          <meta property="og:description" content={og.description} />
+          <meta property="og:type" content={og.type} />
+          <meta property="og:url" content={og.url} />
+          {og.image && <meta property="og:image" content={og.image} />}
+          <meta
+            name="twitter:card"
+            content={og.image ? 'summary_large_image' : 'summary'}
+          />
+          <meta name="twitter:title" content={og.title} />
+          <meta name="twitter:description" content={og.description} />
+          {og.image && <meta name="twitter:image" content={og.image} />}
+        </>
+      )
+    }
+
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    />
+  </head>
+  <body class="min-h-dvh bg-[#09090B] text-[#FAFAFA] antialiased">
+    <slot />
+  </body>
+</html>

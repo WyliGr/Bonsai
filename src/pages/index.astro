@@ -1,0 +1,120 @@
+---
+import LucideIcon from '../components/LucideIcon.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getProfile, listLinks } from '../lib/db';
+import { getPublicOrigin } from '../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'no-cache');
+
+const profile = getProfile();
+const links = listLinks();
+const origin = getPublicOrigin(Astro.url, Astro.request.headers);
+
+const ogDescription = profile.bio.trim() || `${profile.name} — Links`;
+const avatarPath = profile.avatarFilename
+  ? `/uploads/${encodeURIComponent(profile.avatarFilename)}`
+  : undefined;
+const ogImage = avatarPath ? `${origin}${avatarPath}` : undefined;
+const initial = profile.name.trim().charAt(0).toUpperCase() || 'B';
+---
+
+<BaseLayout
+  title={profile.name}
+  description={ogDescription}
+  og={{
+    title: profile.name,
+    description: ogDescription,
+    image: ogImage,
+    type: 'profile',
+    url: `${origin}/`,
+  }}
+>
+  <div class="relative min-h-dvh overflow-x-hidden">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none fixed inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.045),transparent_70%)]"
+    />
+
+    <main class="relative mx-auto flex min-h-dvh w-full max-w-lg flex-col items-center px-5 pt-16 pb-12 sm:pt-24">
+      <header class="flex w-full flex-col items-center text-center">
+        {
+          avatarPath ? (
+            <img
+              src={avatarPath}
+              alt={profile.name}
+              width="96"
+              height="96"
+              class="h-24 w-24 rounded-full border border-[#27272A] object-cover ring-1 ring-white/10"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              class="flex h-24 w-24 items-center justify-center rounded-full border border-[#27272A] bg-[#111113] text-2xl font-semibold tracking-tight text-[#FAFAFA] ring-1 ring-white/5"
+            >
+              {initial}
+            </div>
+          )
+        }
+
+        <h1 class="mt-5 text-xl font-semibold tracking-tight text-[#FAFAFA] sm:text-2xl">
+          {profile.name}
+        </h1>
+
+        {
+          profile.bio && (
+            <p class="mt-2 max-w-md whitespace-pre-line text-sm leading-relaxed text-[#A1A1AA]">
+              {profile.bio}
+            </p>
+          )
+        }
+      </header>
+
+      <section aria-label="Links" class="mt-8 w-full flex-1">
+        {
+          links.length > 0 ? (
+            <ul class="space-y-2.5">
+              {links.map((link) => {
+                const isMailto = link.url.toLowerCase().startsWith('mailto:');
+                return (
+                  <li>
+                    <a
+                      href={`/go/${link.id}`}
+                      target={isMailto ? undefined : '_blank'}
+                      rel={isMailto ? undefined : 'noopener noreferrer'}
+                      class="group flex items-center gap-3.5 rounded-xl border border-[#27272A] bg-[#111113] px-4 py-3.5 transition-all duration-150 hover:border-[#3F3F46] hover:bg-[#18181B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#52525B]"
+                    >
+                      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#27272A] bg-[#18181B] text-[#D4D4D8] transition-colors group-hover:border-[#3F3F46] group-hover:text-[#FAFAFA]">
+                        <LucideIcon name={link.icon} size={18} />
+                      </span>
+
+                      <span class="min-w-0 flex-1 truncate text-sm font-medium text-[#FAFAFA]">
+                        {link.title}
+                      </span>
+
+                      <span class="shrink-0 text-[#52525B] transition-all duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#A1A1AA]">
+                        <LucideIcon name="arrow-up-right" size={16} />
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <div class="rounded-xl border border-dashed border-[#27272A] bg-[#111113]/50 px-6 py-10 text-center">
+              <p class="text-sm text-[#A1A1AA]">No links published yet.</p>
+            </div>
+          )
+        }
+      </section>
+
+      <footer class="mt-14 pt-6 text-center">
+        <a
+          href="/admin"
+          class="inline-flex items-center gap-1.5 text-xs text-[#52525B] transition-colors hover:text-[#A1A1AA]"
+        >
+          <span>Admin</span>
+        </a>
+      </footer>
+    </main>
+  </div>
+</BaseLayout>

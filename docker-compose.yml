@@ -1,0 +1,15 @@
+services:
+  bonsai:
+    build: .
+    container_name: bonsai
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4321}:4321"
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 4321
+      DATA_DIR: /app/data
+    volumes:
+      - ./data:/app/data
