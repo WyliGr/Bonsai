@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getProfile } from '../../lib/db';
+import { getDefaultPage } from '../../lib/db';
 import { isAuthConfigured } from '../../lib/env';
 
 if (Astro.locals.isAuthenticated) {
@@ -9,11 +9,11 @@ if (Astro.locals.isAuthenticated) {
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 
-const profile = getProfile();
+const defaultPage = getDefaultPage();
 const authReady = isAuthConfigured();
 ---
 
-<BaseLayout title={`Sign in · ${profile.name}`} noIndex={true}>
+<BaseLayout title={`Sign in · ${defaultPage.name}`} noIndex={true}>
   <main class="flex min-h-dvh items-center justify-center px-5 py-12">
     <div class="w-full max-w-[360px]">
       <div class="flex items-center gap-2">
@@ -36,7 +36,7 @@ const authReady = isAuthConfigured();
 
       <div class="mt-6 rounded-panel border border-ink/8 bg-panel p-6">
         <h1 class="text-[20px] leading-tight font-medium">Sign in</h1>
-        <p class="mt-1.5 font-mono text-[11px] text-ink-mute">{profile.name}</p>
+        <p class="mt-1.5 font-mono text-[11px] text-ink-mute">{defaultPage.name}</p>
 
         {
           !authReady && (

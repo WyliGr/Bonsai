@@ -1,117 +1,18 @@
 ---
-import LucideIcon from '../components/LucideIcon.astro';
-import BaseLayout from '../layouts/BaseLayout.astro';
-import { getProfile, listLinks } from '../lib/db';
+import LinkPageView from '../components/LinkPageView.astro';
+import { getDefaultPage, listLinksByPage } from '../lib/db';
 import { getPublicOrigin } from '../lib/env';
 
 Astro.response.headers.set('Cache-Control', 'no-cache');
 
-const profile = getProfile();
-const links = listLinks();
+const page = getDefaultPage();
+const links = listLinksByPage(page.id);
 const origin = getPublicOrigin(Astro.url, Astro.request.headers);
-
-const ogDescription = profile.bio.trim() || `${profile.name}, links`;
-const avatarPath = profile.avatarFilename
-  ? `/uploads/${encodeURIComponent(profile.avatarFilename)}`
-  : undefined;
-const ogImage = avatarPath ? `${origin}${avatarPath}` : undefined;
-const initial = profile.name.trim().charAt(0).toUpperCase() || 'B';
 ---
 
-<BaseLayout
-  title={profile.name}
-  description={ogDescription}
-  og={{
-    title: profile.name,
-    description: ogDescription,
-    image: ogImage,
-    type: 'profile',
-    url: `${origin}/`,
-  }}
->
-  <main class="flex min-h-dvh items-center">
-    <div class="mx-auto w-full max-w-[960px] px-6 py-16 sm:px-8 lg:py-20">
-      <div class="grid gap-10 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-20">
-        <header class="flex flex-col items-start">
-          {
-            avatarPath ? (
-              <img
-                src={avatarPath}
-                alt={profile.name}
-                width="240"
-                height="240"
-                class="h-[104px] w-[104px] rounded-full object-cover sm:h-[128px] sm:w-[128px] lg:h-[240px] lg:w-[240px]"
-              />
-            ) : (
-              <div
-                aria-hidden="true"
-                class="flex h-[104px] w-[104px] items-center justify-center rounded-full bg-raised font-mono text-[32px] text-ink-soft sm:h-[128px] sm:w-[128px] lg:h-[240px] lg:w-[240px]"
-              >
-                {initial}
-              </div>
-            )
-          }
-
-          <h1 class="mt-6 text-[26px] leading-tight font-medium text-balance sm:text-[30px]">
-            {profile.name}
-          </h1>
-
-          {
-            profile.bio && (
-              <p class="mt-3 max-w-[34ch] text-[14px] leading-6 whitespace-pre-line text-ink-soft">
-                {profile.bio}
-              </p>
-            )
-          }
-        </header>
-
-        <section class="w-full min-w-0">
-          <h2 class="font-mono text-[11px] text-ink-mute">Links</h2>
-
-          {
-            links.length > 0 ? (
-              <ul class="mt-3 space-y-2">
-                {links.map((link, index) => {
-                  const isMailto = link.url.toLowerCase().startsWith('mailto:');
-                  return (
-                    <li>
-                      <a
-                        href={`/go/${link.id}`}
-                        target={isMailto ? undefined : '_blank'}
-                        rel={isMailto ? undefined : 'noopener noreferrer'}
-                        class="group flex items-center gap-3 rounded-row border border-ink/8 bg-panel px-4 py-4 transition-colors duration-150 ease-calm hover:border-ink/16 hover:bg-raised"
-                      >
-                        <span class="w-5 shrink-0 font-mono text-[11px] leading-none tabular-nums text-ink-mute">
-                          {String(index + 1).padStart(2, '0')}
-                        </span>
-
-                        <span class="flex w-4 shrink-0 justify-center text-ink-mute transition-colors duration-150 ease-calm group-hover:text-ink-soft">
-                          <LucideIcon name={link.icon} size={16} />
-                        </span>
-
-                        <span class="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">
-                          {link.title}
-                        </span>
-
-                        <span class="shrink-0 text-ink-mute transition-colors duration-150 ease-calm group-hover:text-accent">
-                          <LucideIcon name="arrow-up-right" size={16} />
-                        </span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <div class="mt-3 rounded-row border border-dashed border-ink/12 px-5 py-8">
-                <p class="text-[14px] text-ink-soft">No links published</p>
-                <p class="mt-1 text-[12px] text-ink-mute">
-                  Anything you add in the admin shows up here
-                </p>
-              </div>
-            )
-          }
-        </section>
-      </div>
-    </div>
-  </main>
-</BaseLayout>
+<LinkPageView
+  page={page}
+  links={links}
+  origin={origin}
+  canonicalUrl={`${origin}/`}
+/>

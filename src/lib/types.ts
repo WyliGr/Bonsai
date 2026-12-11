@@ -1,13 +1,22 @@
-export interface Profile {
+export interface Page {
   id: number;
+  slug: string;
   name: string;
   bio: string;
   avatarFilename: string | null;
+  isDefault: boolean;
+  createdAt: string;
   updatedAt: string;
+}
+
+export interface PageSummary extends Page {
+  linkCount: number;
+  totalClicks: number;
 }
 
 export interface LinkItem {
   id: number;
+  pageId: number;
   title: string;
   url: string;
   icon: string;

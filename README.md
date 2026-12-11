@@ -2,7 +2,7 @@
 
 # Bonsai
 
-A lightweight, self-hosted link-in-bio web application: a warm graphite page that lists one person's links in order, and an admin dashboard where the clicks per link are the figure that matters.
+A lightweight, self-hosted link-in-bio web application: warm graphite pages with customizable slugs, per-page profiles and ordered links, and an admin dashboard where the clicks per link are the figure that matters.
 
 ## Stack
 
@@ -14,10 +14,10 @@ A lightweight, self-hosted link-in-bio web application: a warm graphite page tha
 
 ## Features
 
-- **Public Page (`/`):** Displays profile photo, name, bio, ordered link cards with Lucide icons, click tracking via `/go/[id]`, and dynamic OpenGraph tags (`og:title`, `og:description`, `og:image`, `og:type`).
-- **Admin Dashboard (`/admin`):** Protected by single-user authentication (`/admin/login`) with `HttpOnly`, `SameSite=Lax` HMAC-signed session cookies.
-- **Profile & Media Management:** Edit name/bio and upload a JPG, PNG, or WebP profile picture (validated via magic bytes and size limit; uploading a new photo deletes the previous file from disk automatically).
-- **Link Management & Analytics:** Create, edit, delete, pick any Lucide icon, drag-and-drop reorder links with immediate SQLite persistence, and view per-link click counts.
+- **Multiple Custom-Slug Pages (`/` & `/<slug>`):** Create independent link-in-bio pages (e.g., `/pers`, `/pro`), each with its own custom slug, profile photo, name, bio, ordered link cards with Lucide icons, click tracking via `/go/[id]`, and per-page OpenGraph tags (`og:title`, `og:description`, `og:image`, `og:url`). One designated default page is served at `/` as well as `/<slug>`, and public pages remain completely isolated from one another.
+- **Admin Dashboard (`/admin`):** Protected by single-user authentication (`/admin/login`) with `HttpOnly`, `SameSite=Lax` HMAC-signed session cookies. Switch between pages, create/delete pages, set the default `/` page, and customize each page independently.
+- **Profile & Media Management:** Edit each page's name, URL slug, and bio, and upload a per-page JPG, PNG, or WebP profile picture (validated via magic bytes and size limit; replacing, removing, or deleting a page deletes obsolete files from disk automatically).
+- **Link Management & Analytics:** Create, edit, delete, pick any Lucide icon, drag-and-drop reorder links per page with immediate SQLite persistence (including automatic migration from single-page databases), and view per-page and per-link click counts.
 
 ## Quick Start (Local)
 

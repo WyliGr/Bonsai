@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { getProfile, updateProfileAvatar } from './db';
+import { getPageById, updatePageAvatar } from './db';
 import { getEnv } from './env';
+import type { Page } from './types';
 
 export const MAX_AVATAR_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -97,9 +98,15 @@ export async function deleteAvatarFileFromDisk(
   }
 }
 
-export async function saveAvatarFile(
+export async function savePageAvatarFile(
+  pageId: number,
   file: File,
-): Promise<{ filename: string; previousFilename: string | null }> {
+): Promise<{ page: Page; filename: string; previousFilename: string | null }> {
+  const existingPage = getPageById(pageId);
+  if (!existingPage) {
+    throw new UploadError('Page not found.', 404);
+  }
+
   if (!file || file.size === 0) {
     throw new UploadError('Please select an image file to upload.', 400);
   }
@@ -136,9 +143,13 @@ export async function saveAvatarFile(
 
   await fs.writeFile(destinationPath, bytes);
 
-  const previousFilename = getProfile().avatarFilename;
+  const previousFilename = getPageById(pageId)?.avatarFilename ?? null;
+  let updatedPage: Page | null = null;
   try {
-    updateProfileAvatar(newFilename);
+    updatedPage = updatePageAvatar(pageId, newFilename);
+    if (!updatedPage) {
+      throw new UploadError('Page not found.', 404);
+    }
   } catch (error) {
     await deleteAvatarFileFromDisk(newFilename);
     throw error;
@@ -148,15 +159,21 @@ export async function saveAvatarFile(
     await deleteAvatarFileFromDisk(previousFilename);
   }
 
-  return { filename: newFilename, previousFilename };
+  return { page: updatedPage, filename: newFilename, previousFilename };
 }
 
-export async function removeAvatarFile(): Promise<void> {
-  const previousFilename = getProfile().avatarFilename;
-  updateProfileAvatar(null);
+export async function removePageAvatarFile(pageId: number): Promise<Page | null> {
+  const existing = getPageById(pageId);
+  if (!existing) {
+    return null;
+  }
+
+  const previousFilename = existing.avatarFilename;
+  const updated = updatePageAvatar(pageId, null);
   if (previousFilename) {
     await deleteAvatarFileFromDisk(previousFilename);
   }
+  return updated;
 }
 
 export async function readAvatarFile(

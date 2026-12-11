@@ -1,22 +1,48 @@
 ---
 import LucideIcon from '../../components/LucideIcon.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getProfile, listLinks } from '../../lib/db';
+import { getDefaultPage, listLinksByPage, listPages } from '../../lib/db';
 import { getPublicOrigin } from '../../lib/env';
 import { enrichLink } from '../../lib/http';
 import { getCuratedIcons } from '../../lib/icons';
+import type { Page } from '../../lib/types';
 
 Astro.response.headers.set('Cache-Control', 'no-store');
 
-const profile = getProfile();
-const links = listLinks().map(enrichLink);
+let pages = listPages();
+if (pages.length === 0) {
+  getDefaultPage();
+  pages = listPages();
+}
+
+const pageParam = Astro.url.searchParams.get('page')?.trim().toLowerCase() ?? '';
+const matchedSummary = pageParam
+  ? pages.find((p) => p.slug === pageParam || String(p.id) === pageParam)
+  : undefined;
+const activeSummary =
+  matchedSummary ?? pages.find((p) => p.isDefault) ?? pages[0]!;
+
+const activePage: Page = {
+  id: activeSummary.id,
+  slug: activeSummary.slug,
+  name: activeSummary.name,
+  bio: activeSummary.bio,
+  avatarFilename: activeSummary.avatarFilename,
+  isDefault: activeSummary.isDefault,
+  createdAt: activeSummary.createdAt,
+  updatedAt: activeSummary.updatedAt,
+};
+
+const links = listLinksByPage(activePage.id).map(enrichLink);
 const totalClicks = links.reduce((sum, link) => sum + link.clicks, 0);
 const curatedIcons = getCuratedIcons();
-const initial = profile.name.trim().charAt(0).toUpperCase() || 'B';
-const avatarUrl = profile.avatarFilename
-  ? `/uploads/${encodeURIComponent(profile.avatarFilename)}`
+const initial = activePage.name.trim().charAt(0).toUpperCase() || 'B';
+const avatarUrl = activePage.avatarFilename
+  ? `/uploads/${encodeURIComponent(activePage.avatarFilename)}`
   : null;
 const origin = getPublicOrigin(Astro.url, Astro.request.headers);
+const hostLabel = origin.replace(/^https?:\/\//, '');
+const publicPath = activePage.isDefault ? '/' : `/${activePage.slug}`;
 
 const ranked = [...links].sort(
   (a, b) => b.clicks - a.clicks || a.position - b.position,
@@ -24,12 +50,15 @@ const ranked = [...links].sort(
 const peakClicks = Math.max(1, ...ranked.map((link) => link.clicks));
 
 const bootstrapData = JSON.stringify({
+  pages,
+  activePage,
   links,
   curatedIcons,
+  origin,
 }).replaceAll('<', '\\u003c');
 ---
 
-<BaseLayout title={`Admin · ${profile.name}`} noIndex={true}>
+<BaseLayout title={`Admin · ${activePage.name}`} noIndex={true}>
   <div class="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
     <aside
       class="flex items-center justify-between gap-3 border-b border-ink/8 bg-sunken px-5 py-3 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:items-stretch lg:justify-start lg:border-b-0 lg:border-r lg:px-4 lg:py-5"
@@ -52,7 +81,65 @@ const bootstrapData = JSON.stringify({
         <span class="text-[15px] font-medium">Bonsai</span>
       </div>
 
-      <nav aria-label="On this page" class="hidden lg:mt-7 lg:block">
+      <section
+        aria-label="Pages"
+        class="hidden lg:mt-7 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
+      >
+        <div class="mb-2 flex items-center justify-between gap-2 px-1">
+          <p class="font-mono text-[11px] text-ink-mute">Pages</p>
+          <button
+            id="new-page-btn"
+            type="button"
+            class="inline-flex h-6 cursor-pointer items-center gap-1 rounded-control px-2 font-mono text-[11px] text-ink-soft transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
+          >
+            <LucideIcon name="plus" size={12} />
+            <span>New</span>
+          </button>
+        </div>
+
+        <ul
+          id="sidebar-pages-list"
+          class="bonsai-scroll min-h-0 space-y-1 overflow-y-auto pr-0.5"
+        >
+          {
+            pages.map((p) => (
+              <li>
+                <button
+                  type="button"
+                  data-page-id={p.id}
+                  aria-current={p.id === activePage.id ? 'page' : undefined}
+                  class="sidebar-page-btn group"
+                >
+                  <div class="min-w-0 flex-1">
+                    <p class="truncate text-[13px] font-medium text-ink">
+                      {p.name}
+                    </p>
+                    <p class="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-ink-mute">
+                      <span class="truncate">/{p.slug}</span>
+                      {p.isDefault && (
+                        <span class="shrink-0 rounded border border-ink/12 px-1 text-[10px] leading-4 text-accent">
+                          /
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  <span
+                    title="Total clicks"
+                    class="shrink-0 font-mono text-[11px] tabular-nums text-ink-mute"
+                  >
+                    {p.totalClicks}
+                  </span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <nav
+        aria-label="On this page"
+        class="hidden border-t border-ink/8 pt-4 lg:mt-4 lg:block"
+      >
         <p class="px-3 pb-2 font-mono text-[11px] text-ink-mute">On this page</p>
         <ul class="space-y-0.5">
           <li>
@@ -85,16 +172,17 @@ const bootstrapData = JSON.stringify({
         </ul>
       </nav>
 
-      <div class="flex items-center gap-2 lg:mt-auto lg:flex-col lg:items-stretch lg:gap-3">
+      <div class="flex items-center gap-2 lg:mt-4 lg:flex-col lg:items-stretch lg:gap-3 lg:border-t lg:border-ink/8 lg:pt-4">
         <p
           class="hidden truncate border-b border-ink/8 pb-3 font-mono text-[11px] text-ink-mute lg:block"
           title={origin}
         >
-          {origin.replace(/^https?:\/\//, '')}
+          {hostLabel}
         </p>
 
         <a
-          href="/"
+          id="sidebar-view-page-link"
+          href={publicPath}
           target="_blank"
           rel="noopener noreferrer"
           class="inline-flex h-8 items-center gap-2 rounded-control border border-ink/10 px-3 text-[12px] font-medium text-ink-soft transition-colors duration-150 ease-calm hover:border-ink/16 hover:bg-raised hover:text-ink lg:justify-start"
@@ -118,12 +206,75 @@ const bootstrapData = JSON.stringify({
       <main
         class="mx-auto w-full max-w-[880px] px-5 pt-8 pb-16 sm:px-8 lg:px-10 lg:pt-12"
       >
+        <div class="mb-6 flex items-center gap-2 lg:hidden">
+          <select
+            id="mobile-page-select"
+            aria-label="Select page"
+            class="h-9 min-w-0 flex-1 rounded-control border border-ink/10 bg-panel px-3 text-[13px] text-ink focus:border-accent/60 focus:outline-none"
+          >
+            {
+              pages.map((p) => (
+                <option value={p.id} selected={p.id === activePage.id}>
+                  {p.name} (/{p.slug}){p.isDefault ? ' · /' : ''}
+                </option>
+              ))
+            }
+          </select>
+          <button
+            id="mobile-new-page-btn"
+            type="button"
+            class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-control border border-ink/10 bg-panel px-3 text-[12px] font-medium text-ink-soft transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
+          >
+            <LucideIcon name="plus" size={14} />
+            <span>New</span>
+          </button>
+        </div>
+
         <header class="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p class="font-mono text-[11px] text-ink-mute">Admin</p>
-            <h1 class="mt-1 text-[26px] leading-tight font-medium">
-              {profile.name}
+          <div class="min-w-0">
+            <p id="active-page-eyebrow" class="font-mono text-[11px] text-ink-mute">
+              {activePage.isDefault ? 'Home page · /' : 'Custom page'}
+            </p>
+            <h1
+              id="active-page-heading"
+              class="mt-1 truncate text-[26px] leading-tight font-medium"
+            >
+              {activePage.name}
             </h1>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="copy-page-url-btn"
+              type="button"
+              title="Copy public URL"
+              class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-control border border-ink/10 bg-panel px-3 font-mono text-[12px] text-ink-soft transition-colors duration-150 ease-calm hover:border-ink/16 hover:bg-raised hover:text-ink"
+            >
+              <LucideIcon name="copy" size={14} />
+              <span id="copy-page-url-label">{publicPath}</span>
+            </button>
+
+            <button
+              id="set-default-page-btn"
+              type="button"
+              class:list={[
+                'h-8 cursor-pointer rounded-control border border-ink/10 px-3 text-[12px] font-medium text-ink-soft transition-colors duration-150 ease-calm hover:border-ink/16 hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-50',
+                activePage.isDefault && 'hidden',
+              ]}
+            >
+              Set as /
+            </button>
+
+            <button
+              id="delete-page-btn"
+              type="button"
+              class:list={[
+                'h-8 cursor-pointer rounded-control px-3 text-[12px] font-medium text-ink-mute transition-colors duration-150 ease-calm hover:bg-negative/10 hover:text-negative disabled:cursor-not-allowed disabled:opacity-50',
+                pages.length <= 1 && 'hidden',
+              ]}
+            >
+              Delete
+            </button>
           </div>
         </header>
 
@@ -149,7 +300,7 @@ const bootstrapData = JSON.stringify({
               >
                 {totalClicks}
               </p>
-              <p class="mt-2 text-[12px] text-ink-mute">
+              <p id="total-links-subtitle" class="mt-2 text-[12px] text-ink-mute">
                 {links.length === 0
                   ? 'No links yet'
                   : links.length === 1
@@ -191,7 +342,7 @@ const bootstrapData = JSON.stringify({
           <div class="border-b border-ink/8 px-5 py-4 sm:px-6">
             <h2 id="profile-heading" class="text-[14px] font-medium">Profile</h2>
             <p class="mt-1 text-[12px] text-ink-mute">
-              Shown on your page and in link previews
+              Shown on this page and in link previews
             </p>
           </div>
 
@@ -205,7 +356,7 @@ const bootstrapData = JSON.stringify({
                     <img
                       id="avatar-preview-img"
                       src={avatarUrl}
-                      alt={profile.name}
+                      alt={activePage.name}
                       class="h-20 w-20 rounded-full object-cover"
                     />
                   ) : (
@@ -263,10 +414,45 @@ const bootstrapData = JSON.stringify({
                   type="text"
                   maxlength={80}
                   required
-                  value={profile.name}
+                  value={activePage.name}
                   class="w-full rounded-control border border-ink/10 bg-canvas px-3 py-2 text-[14px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
-                  placeholder="Your name"
+                  placeholder="Page name"
                 />
+              </div>
+
+              <div>
+                <label
+                  for="profile-slug-input"
+                  class="mb-2 block text-[12px] font-medium text-ink-soft"
+                >
+                  Slug
+                </label>
+                <div
+                  class="flex items-center overflow-hidden rounded-control border border-ink/10 bg-canvas transition-colors duration-150 ease-calm focus-within:border-accent/60"
+                >
+                  <span
+                    class="max-w-[45%] shrink-0 truncate border-r border-ink/8 bg-sunken px-3 py-2 font-mono text-[12px] text-ink-mute select-none"
+                    title={`${origin}/`}
+                  >
+                    {hostLabel}/
+                  </span>
+                  <input
+                    id="profile-slug-input"
+                    name="slug"
+                    type="text"
+                    maxlength={50}
+                    required
+                    value={activePage.slug}
+                    pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                    class="min-w-0 flex-1 bg-transparent px-3 py-2 font-mono text-[13px] text-ink focus:outline-none"
+                    placeholder="pers"
+                  />
+                </div>
+                <p id="profile-slug-hint" class="mt-1.5 font-mono text-[11px] text-ink-mute">
+                  {activePage.isDefault
+                    ? 'Also served at / (home page)'
+                    : `Public URL: /${activePage.slug}`}
+                </p>
               </div>
 
               <div>
@@ -281,7 +467,7 @@ const bootstrapData = JSON.stringify({
                     id="bio-char-count"
                     class="font-mono text-[11px] text-ink-mute tabular-nums"
                   >
-                    {profile.bio.length}/300
+                    {activePage.bio.length}/300
                   </span>
                 </div>
                 <textarea
@@ -290,7 +476,7 @@ const bootstrapData = JSON.stringify({
                   rows={3}
                   maxlength={300}
                   class="w-full resize-y rounded-control border border-ink/10 bg-canvas px-3 py-2 text-[14px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
-                  placeholder="A line about what you do">{profile.bio}</textarea>
+                  placeholder="A line about what this page is for">{activePage.bio}</textarea>
               </div>
 
               <div class="flex justify-end pt-1">
@@ -299,7 +485,7 @@ const bootstrapData = JSON.stringify({
                   type="submit"
                   class="h-8 cursor-pointer rounded-control bg-ink px-3.5 text-[12px] font-medium text-canvas transition-colors duration-150 ease-calm hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  Save profile
+                  Save page
                 </button>
               </div>
             </form>
@@ -415,7 +601,7 @@ const bootstrapData = JSON.stringify({
             >
               <p class="text-[14px] text-ink-soft">No links yet</p>
               <p class="mt-1 text-[12px] text-ink-mute">
-                Add one and it publishes to your page
+                Add one and it publishes to this page
               </p>
             </div>
           </div>
@@ -427,6 +613,149 @@ const bootstrapData = JSON.stringify({
       </main>
     </div>
   </div>
+
+  <dialog
+    id="page-modal"
+    class="m-auto w-[calc(100%-2rem)] max-w-md rounded-panel border border-ink/10 bg-panel p-0 text-ink shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
+  >
+    <form id="page-modal-form" class="p-5 sm:p-6">
+      <div class="flex items-center justify-between gap-3">
+        <h3 class="text-[15px] font-medium">New page</h3>
+        <button
+          id="page-modal-close"
+          type="button"
+          aria-label="Close"
+          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-control text-ink-mute transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
+        >
+          <LucideIcon name="x" size={16} />
+        </button>
+      </div>
+
+      <div
+        id="page-modal-error"
+        role="alert"
+        class="mt-4 hidden rounded-control border border-negative/30 bg-negative/10 px-3 py-2 text-[12px] text-negative"
+      />
+
+      <div class="mt-4 space-y-4">
+        <div>
+          <label
+            for="page-name-input"
+            class="mb-2 block text-[12px] font-medium text-ink-soft"
+          >
+            Name
+          </label>
+          <input
+            id="page-name-input"
+            name="name"
+            type="text"
+            maxlength={80}
+            required
+            class="w-full rounded-control border border-ink/10 bg-canvas px-3 py-2 text-[14px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
+            placeholder="Professional"
+          />
+        </div>
+
+        <div>
+          <label
+            for="page-slug-input"
+            class="mb-2 block text-[12px] font-medium text-ink-soft"
+          >
+            Slug
+          </label>
+          <div
+            class="flex items-center overflow-hidden rounded-control border border-ink/10 bg-canvas transition-colors duration-150 ease-calm focus-within:border-accent/60"
+          >
+            <span
+              class="shrink-0 border-r border-ink/8 bg-sunken px-3 py-2 font-mono text-[12px] text-ink-mute select-none"
+            >
+              /
+            </span>
+            <input
+              id="page-slug-input"
+              name="slug"
+              type="text"
+              maxlength={50}
+              required
+              pattern="[a-z0-9]+(-[a-z0-9]+)*"
+              class="min-w-0 flex-1 bg-transparent px-3 py-2 font-mono text-[13px] text-ink focus:outline-none"
+              placeholder="pro"
+            />
+          </div>
+          <p class="mt-1.5 font-mono text-[11px] text-ink-mute">
+            Lowercase letters, numbers, and hyphens
+          </p>
+        </div>
+
+        <div>
+          <label
+            for="page-bio-input"
+            class="mb-2 block text-[12px] font-medium text-ink-soft"
+          >
+            Bio <span class="font-normal text-ink-mute">(optional)</span>
+          </label>
+          <textarea
+            id="page-bio-input"
+            name="bio"
+            rows={2}
+            maxlength={300}
+            class="w-full resize-y rounded-control border border-ink/10 bg-canvas px-3 py-2 text-[14px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
+            placeholder="Freelance work, LinkedIn, CV…"
+          />
+        </div>
+      </div>
+
+      <div class="mt-6 flex items-center justify-end gap-2 border-t border-ink/8 pt-4">
+        <button
+          id="page-modal-cancel"
+          type="button"
+          class="h-8 cursor-pointer rounded-control px-3 text-[12px] font-medium text-ink-mute transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
+        >
+          Cancel
+        </button>
+        <button
+          id="page-modal-submit"
+          type="submit"
+          class="h-8 cursor-pointer rounded-control bg-ink px-3.5 text-[12px] font-medium text-canvas transition-colors duration-150 ease-calm hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Create page
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog
+    id="delete-page-modal"
+    class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-panel border border-ink/10 bg-panel p-5 text-ink shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
+  >
+    <h3 class="text-[15px] font-medium">Delete page</h3>
+    <p class="mt-2 text-[13px] leading-6 text-ink-soft">
+      <span id="delete-page-name" class="text-ink" /> (<code
+        id="delete-page-slug"
+        class="font-mono text-ink"
+      />) and all of its links and click stats will be permanently removed.{' '}
+      <span id="delete-page-default-note" class="hidden">
+        Another page will automatically become the home page at /.
+      </span>{' '}
+      This cannot be undone.
+    </p>
+    <div class="mt-5 flex items-center justify-end gap-2">
+      <button
+        id="delete-page-modal-cancel"
+        type="button"
+        class="h-8 cursor-pointer rounded-control px-3 text-[12px] font-medium text-ink-mute transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
+      >
+        Cancel
+      </button>
+      <button
+        id="delete-page-modal-confirm"
+        type="button"
+        class="h-8 cursor-pointer rounded-control bg-negative/90 px-3.5 text-[12px] font-medium text-canvas transition-colors duration-150 ease-calm hover:bg-negative disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        Delete
+      </button>
+    </div>
+  </dialog>
 
   <dialog
     id="link-modal"
@@ -550,7 +879,7 @@ const bootstrapData = JSON.stringify({
   >
     <h3 class="text-[15px] font-medium">Delete link</h3>
     <p class="mt-2 text-[13px] leading-6 text-ink-soft">
-      <span id="delete-link-name" class="text-ink" /> is removed from your page,
+      <span id="delete-link-name" class="text-ink" /> is removed from this page,
       and its clicks leave the total with it. This cannot be undone.
     </p>
     <div class="mt-5 flex items-center justify-end gap-2">

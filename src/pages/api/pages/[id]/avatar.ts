@@ -1,9 +1,19 @@
 import type { APIRoute } from 'astro';
-import { getProfile } from '../../../lib/db';
-import { jsonResponse } from '../../../lib/http';
-import { removeAvatarFile, saveAvatarFile, UploadError } from '../../../lib/uploads';
+import { listPages } from '../../../../lib/db';
+import { jsonResponse } from '../../../../lib/http';
+import {
+  removePageAvatarFile,
+  savePageAvatarFile,
+  UploadError,
+} from '../../../../lib/uploads';
+import { parsePositiveInt } from '../../../../lib/validation';
 
-export const POST: APIRoute = async ({ request }) => {
+export const POST: APIRoute = async ({ params, request }) => {
+  const id = parsePositiveInt(params.id);
+  if (!id) {
+    return jsonResponse({ error: 'Invalid page ID.' }, 400);
+  }
+
   const contentType = request.headers.get('content-type')?.toLowerCase() ?? '';
   if (!contentType.includes('multipart/form-data')) {
     return jsonResponse({ error: 'Expected multipart/form-data upload.' }, 400);
@@ -22,12 +32,12 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   try {
-    const result = await saveAvatarFile(file);
-    const profile = getProfile();
+    const result = await savePageAvatarFile(id, file);
     return jsonResponse(
       {
-        profile,
+        page: result.page,
         avatarUrl: `/uploads/${result.filename}`,
+        pages: listPages(),
       },
       200,
     );
@@ -40,10 +50,18 @@ export const POST: APIRoute = async ({ request }) => {
   }
 };
 
-export const DELETE: APIRoute = async () => {
+export const DELETE: APIRoute = async ({ params }) => {
+  const id = parsePositiveInt(params.id);
+  if (!id) {
+    return jsonResponse({ error: 'Invalid page ID.' }, 400);
+  }
+
   try {
-    await removeAvatarFile();
-    return jsonResponse({ profile: getProfile() }, 200);
+    const page = await removePageAvatarFile(id);
+    if (!page) {
+      return jsonResponse({ error: 'Page not found.' }, 404);
+    }
+    return jsonResponse({ page, pages: listPages() }, 200);
   } catch (error) {
     console.error('Avatar delete error:', error);
     return jsonResponse({ error: 'Failed to remove profile picture.' }, 500);

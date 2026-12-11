@@ -1,0 +1,48 @@
+---
+import LinkPageView from '../components/LinkPageView.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPageBySlug, listLinksByPage } from '../lib/db';
+import { getPublicOrigin } from '../lib/env';
+
+Astro.response.headers.set('Cache-Control', 'no-cache');
+
+const rawSlug = Astro.params.slug ?? '';
+const normalized = rawSlug.trim().toLowerCase();
+const page = getPageBySlug(normalized);
+
+if (page && rawSlug !== page.slug) {
+  return Astro.redirect(`/${page.slug}`, 302);
+}
+
+if (!page) {
+  Astro.response.status = 404;
+}
+
+const links = page ? listLinksByPage(page.id) : [];
+const origin = getPublicOrigin(Astro.url, Astro.request.headers);
+---
+
+{
+  page ? (
+    <LinkPageView
+      page={page}
+      links={links}
+      origin={origin}
+      canonicalUrl={`${origin}/${page.slug}`}
+    />
+  ) : (
+    <BaseLayout title="Page not found" noIndex={true}>
+      <main class="flex min-h-dvh items-center justify-center px-6 py-16">
+        <div class="w-full max-w-[400px] rounded-panel border border-ink/8 bg-panel p-6">
+          <p class="font-mono text-[11px] text-ink-mute">404</p>
+          <h1 class="mt-2 text-[22px] leading-tight font-medium">
+            Page not found
+          </h1>
+          <p class="mt-2 text-[13px] leading-6 text-ink-soft">
+            There is no link page at this address.
+          </p>
+        </div>
+      </main>
+    </BaseLayout>
+  )
+}

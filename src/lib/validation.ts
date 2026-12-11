@@ -6,6 +6,20 @@ export type ValidationResult<T> =
 
 const SAFE_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 
+export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
+  'admin',
+  'api',
+  'go',
+  'uploads',
+  'assets',
+  'static',
+  'public',
+  '404',
+  '500',
+]);
+
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 export function isSafeLinkUrl(raw: string): boolean {
   try {
     const parsed = new URL(raw);
@@ -15,14 +29,48 @@ export function isSafeLinkUrl(raw: string): boolean {
   }
 }
 
-export function validateProfileInput(
+export function normalizeSlug(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+export function validateSlug(raw: unknown): ValidationResult<string> {
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Slug is required.' };
+  }
+
+  const slug = normalizeSlug(raw);
+  if (slug.length < 1 || slug.length > 50) {
+    return { ok: false, error: 'Slug must be between 1 and 50 characters.' };
+  }
+
+  if (!SLUG_RE.test(slug)) {
+    return {
+      ok: false,
+      error:
+        'Slug may only contain lowercase letters, numbers, and single hyphens.',
+    };
+  }
+
+  if (RESERVED_SLUGS.has(slug)) {
+    return { ok: false, error: `The slug "${slug}" is reserved.` };
+  }
+
+  return { ok: true, data: slug };
+}
+
+export function validatePageInput(
   body: unknown,
-): ValidationResult<{ name: string; bio: string }> {
+): ValidationResult<{ slug: string; name: string; bio: string }> {
   if (!body || typeof body !== 'object') {
     return { ok: false, error: 'Invalid request payload.' };
   }
 
   const raw = body as Record<string, unknown>;
+  const slugResult = validateSlug(raw.slug);
+  if (!slugResult.ok) {
+    return slugResult;
+  }
+
   if (typeof raw.name !== 'string') {
     return { ok: false, error: 'Name is required.' };
   }
@@ -41,7 +89,7 @@ export function validateProfileInput(
     return { ok: false, error: 'Bio must be 300 characters or fewer.' };
   }
 
-  return { ok: true, data: { name, bio } };
+  return { ok: true, data: { slug: slugResult.data, name, bio } };
 }
 
 export function validateLinkInput(

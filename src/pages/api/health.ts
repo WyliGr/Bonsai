@@ -1,10 +1,10 @@
 import type { APIRoute } from 'astro';
-import { getProfile } from '../../lib/db';
+import { getDefaultPage } from '../../lib/db';
 import { jsonResponse } from '../../lib/http';
 
 export const GET: APIRoute = () => {
   try {
-    getProfile();
+    getDefaultPage();
     return jsonResponse({ ok: true }, 200);
   } catch (error) {
     console.error('Healthcheck error:', error);
