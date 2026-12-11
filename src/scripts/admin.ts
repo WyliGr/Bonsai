@@ -32,9 +32,10 @@ const ALLOWED_MIME_TYPES = new Set([
 
 // DOM refs
 const logoutBtn = document.getElementById('logout-btn') as HTMLButtonElement | null;
-const totalLinksMetric = document.getElementById('total-links-metric');
 const totalClicksMetric = document.getElementById('total-clicks-metric');
 const linksCountBadge = document.getElementById('links-count-badge');
+const clicksBreakdown = document.getElementById('clicks-breakdown');
+const reorderHint = document.getElementById('reorder-hint');
 
 const avatarPreviewWrap = document.getElementById('avatar-preview-wrap');
 const avatarFileInput = document.getElementById(
@@ -99,21 +100,16 @@ const toastRoot = document.getElementById('toast-root');
 
 // Static SVG templates for dynamic rows
 const GRIP_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>';
-const CLICK_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="text-[#71717A]" aria-hidden="true"><path d="M14 4.1 12 6"/><path d="m5.1 8-2.9-.8"/><path d="m6 12-1.9 2"/><path d="M7.2 2.2 8 5.1"/><path d="M9.037 9.69a.498.498 0 0 1 .653-.653l11 4.5a.5.5 0 0 1-.074.949l-4.349 1.041a1 1 0 0 0-.74.739l-1.04 4.35a.5.5 0 0 1-.95.074z"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/></svg>';
 const PENCIL_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg>';
 const TRASH_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
+  '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
 
 function showToast(message: string, variant: 'success' | 'error' = 'success'): void {
   if (!toastRoot) return;
   const el = document.createElement('div');
-  el.className =
-    variant === 'error'
-      ? 'pointer-events-auto rounded-lg border border-red-500/40 bg-[#18181B] px-3.5 py-2 text-xs font-medium text-red-300 shadow-lg'
-      : 'pointer-events-auto rounded-lg border border-[#27272A] bg-[#18181B] px-3.5 py-2 text-xs font-medium text-[#FAFAFA] shadow-lg';
+  el.className = variant === 'error' ? 'toast toast-error' : 'toast';
   el.textContent = message;
   toastRoot.appendChild(el);
   window.setTimeout(() => {
@@ -135,15 +131,63 @@ async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
   return data;
 }
 
+function renderClicksBreakdown(): void {
+  if (!clicksBreakdown) return;
+
+  const ranked = [...linksState].sort(
+    (a, b) => b.clicks - a.clicks || a.position - b.position,
+  );
+  const peak = Math.max(1, ...ranked.map((item) => item.clicks));
+
+  if (ranked.length === 0) {
+    clicksBreakdown.replaceChildren();
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  ranked.forEach((link, index) => {
+    const row = document.createElement('div');
+    row.className = 'grid grid-cols-[minmax(0,1fr)_48px] items-end gap-3';
+
+    const column = document.createElement('div');
+    column.className = 'min-w-0';
+
+    const title = document.createElement('p');
+    title.className = 'truncate text-[13px] text-ink-soft';
+    title.textContent = link.title;
+
+    const track = document.createElement('div');
+    track.className = 'mt-2 h-[3px] w-full overflow-hidden rounded-full bg-ink/8';
+
+    const fill = document.createElement('div');
+    fill.className = `h-full rounded-full ${index === 0 ? 'bg-accent' : 'bg-ink/40'}`;
+    fill.style.width = `${Math.round((link.clicks / peak) * 100)}%`;
+    track.appendChild(fill);
+
+    const count = document.createElement('p');
+    count.className =
+      'text-right font-mono text-[12px] tabular-nums text-ink-soft';
+    count.textContent = String(link.clicks);
+
+    column.append(title, track);
+    row.append(column, count);
+    fragment.appendChild(row);
+  });
+  clicksBreakdown.replaceChildren(fragment);
+}
+
 function updateMetrics(): void {
   const count = linksState.length;
   const clicks = linksState.reduce((sum, item) => sum + item.clicks, 0);
-  if (totalLinksMetric) totalLinksMetric.textContent = String(count);
   if (totalClicksMetric) totalClicksMetric.textContent = String(clicks);
   if (linksCountBadge) linksCountBadge.textContent = String(count);
   if (linksEmptyState) {
     linksEmptyState.classList.toggle('hidden', count > 0);
   }
+  if (reorderHint) {
+    reorderHint.classList.toggle('sm:inline', count > 1);
+  }
+  renderClicksBreakdown();
 }
 
 function renderAvatarPreview(avatarFilename: string | null, name: string): void {
@@ -155,60 +199,59 @@ function renderAvatarPreview(avatarFilename: string | null, name: string): void 
     img.id = 'avatar-preview-img';
     img.src = `/uploads/${encodeURIComponent(avatarFilename)}`;
     img.alt = name;
-    img.className = 'h-20 w-20 rounded-full border border-[#27272A] object-cover';
+    img.className = 'h-20 w-20 rounded-full object-cover';
     avatarPreviewWrap.appendChild(img);
     removeAvatarBtn?.classList.remove('hidden');
   } else {
     const fallback = document.createElement('div');
     fallback.id = 'avatar-preview-fallback';
     fallback.className =
-      'flex h-20 w-20 items-center justify-center rounded-full border border-[#27272A] bg-[#18181B] text-xl font-semibold text-[#FAFAFA]';
+      'flex h-20 w-20 items-center justify-center rounded-full bg-raised font-mono text-[22px] text-ink-soft';
     fallback.textContent = name.trim().charAt(0).toUpperCase() || 'B';
     avatarPreviewWrap.appendChild(fallback);
     removeAvatarBtn?.classList.add('hidden');
   }
 }
 
-function createLinkRowElement(link: LinkWithIcon): HTMLLIElement {
+function createLinkRowElement(link: LinkWithIcon, index: number): HTMLLIElement {
   const li = document.createElement('li');
   li.dataset.linkId = String(link.id);
-  li.className =
-    'group flex items-center gap-3 rounded-xl border border-[#27272A] bg-[#09090B] px-3 py-2.5 transition-colors hover:border-[#3F3F46]';
+  li.className = 'admin-link-row group';
 
   const dragBtn = document.createElement('button');
   dragBtn.type = 'button';
   dragBtn.setAttribute('aria-label', 'Drag to reorder');
   dragBtn.title = 'Drag to reorder';
-  dragBtn.className =
-    'drag-handle cursor-grab touch-none rounded p-1 text-[#52525B] transition-colors hover:text-[#A1A1AA] active:cursor-grabbing';
+  dragBtn.className = 'drag-handle';
   dragBtn.innerHTML = GRIP_SVG;
 
+  const indexEl = document.createElement('span');
+  indexEl.className =
+    'w-5 shrink-0 font-mono text-[11px] text-ink-mute tabular-nums';
+  indexEl.textContent = String(index + 1).padStart(2, '0');
+
   const iconBox = document.createElement('span');
-  iconBox.className =
-    'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#27272A] bg-[#111113] text-[#D4D4D8]';
+  iconBox.className = 'link-icon';
   iconBox.innerHTML = link.iconSvg;
 
   const meta = document.createElement('div');
   meta.className = 'min-w-0 flex-1';
 
   const titleEl = document.createElement('p');
-  titleEl.className = 'truncate text-sm font-medium text-[#FAFAFA]';
+  titleEl.className = 'truncate text-[14px] font-medium text-ink';
   titleEl.textContent = link.title;
 
   const urlEl = document.createElement('p');
-  urlEl.className = 'truncate font-mono text-xs text-[#71717A]';
+  urlEl.className = 'truncate font-mono text-[11px] text-ink-mute';
   urlEl.textContent = link.url;
 
   meta.append(titleEl, urlEl);
 
-  const clicksPill = document.createElement('div');
-  clicksPill.title = 'Total clicks';
-  clicksPill.className =
-    'hidden shrink-0 items-center gap-1 rounded-md border border-[#27272A] bg-[#111113] px-2 py-1 text-xs text-[#A1A1AA] tabular-nums sm:inline-flex';
-  clicksPill.innerHTML = CLICK_SVG;
-  const clicksSpan = document.createElement('span');
-  clicksSpan.textContent = String(link.clicks);
-  clicksPill.appendChild(clicksSpan);
+  const clicksEl = document.createElement('p');
+  clicksEl.title = 'Clicks';
+  clicksEl.className =
+    'hidden w-12 shrink-0 text-right font-mono text-[12px] text-ink-soft tabular-nums sm:block';
+  clicksEl.textContent = String(link.clicks);
 
   const actions = document.createElement('div');
   actions.className = 'flex shrink-0 items-center gap-1';
@@ -218,8 +261,7 @@ function createLinkRowElement(link: LinkWithIcon): HTMLLIElement {
   editBtn.dataset.action = 'edit';
   editBtn.setAttribute('aria-label', `Edit ${link.title}`);
   editBtn.title = 'Edit link';
-  editBtn.className =
-    'cursor-pointer rounded-lg p-1.5 text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]';
+  editBtn.className = 'row-action';
   editBtn.innerHTML = PENCIL_SVG;
 
   const deleteBtn = document.createElement('button');
@@ -227,21 +269,20 @@ function createLinkRowElement(link: LinkWithIcon): HTMLLIElement {
   deleteBtn.dataset.action = 'delete';
   deleteBtn.setAttribute('aria-label', `Delete ${link.title}`);
   deleteBtn.title = 'Delete link';
-  deleteBtn.className =
-    'cursor-pointer rounded-lg p-1.5 text-[#A1A1AA] transition-colors hover:bg-red-500/10 hover:text-red-400';
+  deleteBtn.className = 'row-action';
   deleteBtn.innerHTML = TRASH_SVG;
 
   actions.append(editBtn, deleteBtn);
-  li.append(dragBtn, iconBox, meta, clicksPill, actions);
+  li.append(dragBtn, indexEl, iconBox, meta, clicksEl, actions);
   return li;
 }
 
 function renderLinksList(): void {
   if (!linksListEl) return;
   const fragment = document.createDocumentFragment();
-  for (const link of linksState) {
-    fragment.appendChild(createLinkRowElement(link));
-  }
+  linksState.forEach((link, index) => {
+    fragment.appendChild(createLinkRowElement(link, index));
+  });
   linksListEl.replaceChildren(fragment);
   updateMetrics();
 }
@@ -357,6 +398,7 @@ if (linksListEl) {
   Sortable.create(linksListEl, {
     handle: '.drag-handle',
     animation: 150,
+    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     ghostClass: 'sortable-ghost',
     chosenClass: 'sortable-chosen',
     onEnd: async () => {
@@ -381,7 +423,7 @@ if (linksListEl) {
           body: JSON.stringify({ orderedIds: nextOrder }),
         });
         linksState = res.links;
-        updateMetrics();
+        renderLinksList();
         showToast('Order updated');
       } catch (error) {
         renderLinksList();
@@ -409,13 +451,10 @@ function setSelectedIcon(name: string, svg?: string): void {
 
   if (iconPickerGrid) {
     for (const btn of iconPickerGrid.querySelectorAll<HTMLButtonElement>('button[data-icon-name]')) {
-      const isSelected = btn.dataset.iconName === name;
-      btn.setAttribute('aria-pressed', String(isSelected));
-      btn.classList.toggle('border-[#52525B]', isSelected);
-      btn.classList.toggle('bg-[#18181B]', isSelected);
-      btn.classList.toggle('text-[#FAFAFA]', isSelected);
-      btn.classList.toggle('border-transparent', !isSelected);
-      btn.classList.toggle('text-[#A1A1AA]', !isSelected);
+      btn.setAttribute(
+        'aria-pressed',
+        String(btn.dataset.iconName === name),
+      );
     }
   }
 }
@@ -426,8 +465,8 @@ function renderIconPickerOptions(icons: IconSummary[]): void {
 
   if (icons.length === 0) {
     const empty = document.createElement('p');
-    empty.className = 'col-span-full py-4 text-center text-xs text-[#71717A]';
-    empty.textContent = 'No matching Lucide icons found.';
+    empty.className = 'col-span-full py-4 text-center text-[12px] text-ink-mute';
+    empty.textContent = 'No matching icons';
     iconPickerGrid.appendChild(empty);
     return;
   }
@@ -440,11 +479,8 @@ function renderIconPickerOptions(icons: IconSummary[]): void {
     btn.dataset.iconName = item.name;
     btn.title = item.name;
     btn.setAttribute('aria-label', item.name);
-    const isSelected = item.name === selectedIcon;
-    btn.setAttribute('aria-pressed', String(isSelected));
-    btn.className = isSelected
-      ? 'flex h-9 cursor-pointer items-center justify-center rounded-lg border border-[#52525B] bg-[#18181B] text-[#FAFAFA] transition-colors'
-      : 'flex h-9 cursor-pointer items-center justify-center rounded-lg border border-transparent text-[#A1A1AA] transition-colors hover:border-[#27272A] hover:bg-[#18181B] hover:text-[#FAFAFA]';
+    btn.setAttribute('aria-pressed', String(item.name === selectedIcon));
+    btn.className = 'icon-cell';
     btn.innerHTML = item.svg;
     btn.addEventListener('click', () => {
       setSelectedIcon(item.name, item.svg);

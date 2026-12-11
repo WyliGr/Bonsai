@@ -2,6 +2,7 @@
 import LucideIcon from '../../components/LucideIcon.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { getProfile, listLinks } from '../../lib/db';
+import { getPublicOrigin } from '../../lib/env';
 import { enrichLink } from '../../lib/http';
 import { getCuratedIcons } from '../../lib/icons';
 
@@ -15,6 +16,12 @@ const initial = profile.name.trim().charAt(0).toUpperCase() || 'B';
 const avatarUrl = profile.avatarFilename
   ? `/uploads/${encodeURIComponent(profile.avatarFilename)}`
   : null;
+const origin = getPublicOrigin(Astro.url, Astro.request.headers);
+
+const ranked = [...links].sort(
+  (a, b) => b.clicks - a.clicks || a.position - b.position,
+);
+const peakClicks = Math.max(1, ...ranked.map((link) => link.clicks));
 
 const bootstrapData = JSON.stringify({
   links,
@@ -23,113 +30,201 @@ const bootstrapData = JSON.stringify({
 ---
 
 <BaseLayout title={`Admin · ${profile.name}`} noIndex={true}>
-  <div class="min-h-dvh bg-[#09090B]">
-    <header class="sticky top-0 z-20 border-b border-[#27272A] bg-[#09090B]/90 backdrop-blur-md">
-      <div class="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
-        <div class="flex items-center gap-2.5">
-          <div class="flex h-7 w-7 items-center justify-center rounded-md border border-[#27272A] bg-[#111113] text-xs font-semibold text-[#FAFAFA]">
-            B
-          </div>
-          <span class="text-sm font-medium text-[#FAFAFA]">Bonsai</span>
-          <span class="rounded-md border border-[#27272A] bg-[#111113] px-1.5 py-0.5 text-[11px] font-medium text-[#A1A1AA]">
-            Admin
-          </span>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <a
-            href="/"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-[#27272A] bg-[#111113] px-3 py-1.5 text-xs font-medium text-[#FAFAFA] transition-colors hover:border-[#3F3F46] hover:bg-[#18181B]"
-          >
-            <span>View page</span>
-            <LucideIcon name="external-link" size={13} class="text-[#A1A1AA]" />
-          </a>
-
-          <button
-            id="logout-btn"
-            type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#27272A] bg-transparent px-3 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:border-[#3F3F46] hover:bg-[#111113] hover:text-[#FAFAFA]"
-          >
-            <LucideIcon name="log-out" size={13} />
-            <span>Log out</span>
-          </button>
-        </div>
+  <div class="min-h-dvh lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+    <aside
+      class="flex items-center justify-between gap-3 border-b border-ink/8 bg-sunken px-5 py-3 lg:sticky lg:top-0 lg:h-dvh lg:flex-col lg:items-stretch lg:justify-start lg:border-b-0 lg:border-r lg:px-4 lg:py-5"
+    >
+      <div class="flex items-center gap-2">
+        <svg
+          class="h-4 w-4 text-accent"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M8 14V6.5"></path>
+          <path d="M8 6.5c0-2 1.6-3.5 3.5-3.5C11.5 5 9.9 6.5 8 6.5Z"></path>
+          <path d="M8 9.5C8 8 6.6 6.5 5 6.5 5 8 6.4 9.5 8 9.5Z"></path>
+        </svg>
+        <span class="text-[15px] font-medium">Bonsai</span>
       </div>
-    </header>
 
-    <main class="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
-      <!-- Analytics overview -->
-      <section aria-label="Analytics overview" class="grid grid-cols-2 gap-3">
-        <div class="rounded-xl border border-[#27272A] bg-[#111113] px-4 py-3.5">
-          <div class="flex items-center justify-between text-xs text-[#A1A1AA]">
-            <span>Published links</span>
-            <LucideIcon name="layers" size={14} class="text-[#71717A]" />
-          </div>
-          <p
-            id="total-links-metric"
-            class="mt-1.5 text-2xl font-semibold tracking-tight text-[#FAFAFA] tabular-nums"
-          >
-            {links.length}
-          </p>
-        </div>
+      <nav aria-label="On this page" class="hidden lg:mt-7 lg:block">
+        <p class="px-3 pb-2 font-mono text-[11px] text-ink-mute">On this page</p>
+        <ul class="space-y-0.5">
+          <li>
+            <a
+              href="#overview"
+              class="flex h-9 items-center gap-2.5 rounded-control px-3 text-[13px] text-ink-soft transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
+            >
+              <LucideIcon name="chart-column" size={16} />
+              <span>Clicks</span>
+            </a>
+          </li>
+          <li>
+            <a
+              href="#profile"
+              class="flex h-9 items-center gap-2.5 rounded-control px-3 text-[13px] text-ink-soft transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
+            >
+              <LucideIcon name="user-round" size={16} />
+              <span>Profile</span>
+            </a>
+          </li>
+          <li>
+            <a
+              href="#links"
+              class="flex h-9 items-center gap-2.5 rounded-control px-3 text-[13px] text-ink-soft transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
+            >
+              <LucideIcon name="link" size={16} />
+              <span>Links</span>
+            </a>
+          </li>
+        </ul>
+      </nav>
 
-        <div class="rounded-xl border border-[#27272A] bg-[#111113] px-4 py-3.5">
-          <div class="flex items-center justify-between text-xs text-[#A1A1AA]">
-            <span>Total clicks</span>
-            <LucideIcon name="mouse-pointer-click" size={14} class="text-[#71717A]" />
-          </div>
-          <p
-            id="total-clicks-metric"
-            class="mt-1.5 text-2xl font-semibold tracking-tight text-[#FAFAFA] tabular-nums"
-          >
-            {totalClicks}
-          </p>
-        </div>
-      </section>
+      <div class="flex items-center gap-2 lg:mt-auto lg:flex-col lg:items-stretch lg:gap-3">
+        <p
+          class="hidden truncate border-b border-ink/8 pb-3 font-mono text-[11px] text-ink-mute lg:block"
+          title={origin}
+        >
+          {origin.replace(/^https?:\/\//, '')}
+        </p>
 
-      <!-- Profile card -->
-      <section class="rounded-xl border border-[#27272A] bg-[#111113] p-5 sm:p-6">
-        <div class="mb-5 flex items-center justify-between border-b border-[#27272A] pb-4">
+        <a
+          href="/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex h-8 items-center gap-2 rounded-control border border-ink/10 px-3 text-[12px] font-medium text-ink-soft transition-colors duration-150 ease-calm hover:border-ink/16 hover:bg-raised hover:text-ink lg:justify-start"
+        >
+          <LucideIcon name="external-link" size={16} />
+          <span class="hidden sm:inline">View page</span>
+        </a>
+
+        <button
+          id="logout-btn"
+          type="button"
+          class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control px-3 text-[12px] font-medium text-ink-mute transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink lg:justify-start"
+        >
+          <LucideIcon name="log-out" size={16} />
+          <span class="hidden sm:inline">Log out</span>
+        </button>
+      </div>
+    </aside>
+
+    <div class="min-w-0">
+      <main
+        class="mx-auto w-full max-w-[880px] px-5 pt-8 pb-16 sm:px-8 lg:px-10 lg:pt-12"
+      >
+        <header class="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 class="text-sm font-semibold text-[#FAFAFA]">Profile</h2>
-            <p class="mt-0.5 text-xs text-[#A1A1AA]">
-              Shown on your public page and OpenGraph link previews.
-            </p>
+            <p class="font-mono text-[11px] text-ink-mute">Admin</p>
+            <h1 class="mt-1 text-[26px] leading-tight font-medium">
+              {profile.name}
+            </h1>
           </div>
-        </div>
+        </header>
 
-        <div class="flex flex-col gap-6 sm:flex-row sm:items-start">
-          <!-- Avatar uploader -->
-          <div class="flex shrink-0 items-center gap-4 sm:flex-col sm:items-center sm:gap-3">
-            <div id="avatar-preview-wrap" class="relative h-20 w-20">
-              {
-                avatarUrl ? (
-                  <img
-                    id="avatar-preview-img"
-                    src={avatarUrl}
-                    alt={profile.name}
-                    class="h-20 w-20 rounded-full border border-[#27272A] object-cover"
-                  />
-                ) : (
-                  <div
-                    id="avatar-preview-fallback"
-                    class="flex h-20 w-20 items-center justify-center rounded-full border border-[#27272A] bg-[#18181B] text-xl font-semibold text-[#FAFAFA]"
-                  >
-                    {initial}
-                  </div>
-                )
-              }
+        <section
+          id="overview"
+          aria-labelledby="clicks-heading"
+          class="mt-7 scroll-mt-24 rounded-panel border border-ink/8 bg-panel"
+        >
+          <div
+            class="flex items-baseline justify-between gap-3 border-b border-ink/8 px-5 py-4 sm:px-6"
+          >
+            <h2 id="clicks-heading" class="text-[14px] font-medium">Clicks</h2>
+            <p class="font-mono text-[11px] text-ink-mute">All time</p>
+          </div>
+
+          <div
+            class="grid gap-7 px-5 py-5 sm:grid-cols-[minmax(0,168px)_minmax(0,1fr)] sm:gap-10 sm:px-6 sm:py-6"
+          >
+            <div>
+              <p
+                id="total-clicks-metric"
+                class="text-[44px] leading-none font-medium tracking-[-0.02em] tabular-nums"
+              >
+                {totalClicks}
+              </p>
+              <p class="mt-2 text-[12px] text-ink-mute">
+                {links.length === 0
+                  ? 'No links yet'
+                  : links.length === 1
+                    ? 'across 1 link'
+                    : `across ${links.length} links`}
+              </p>
             </div>
 
-            <div class="flex flex-col gap-1.5 sm:items-center">
+            <div id="clicks-breakdown" class="space-y-3">
+              {
+                ranked.length > 0 ? (
+                  ranked.map((link, index) => (
+                    <div class="grid grid-cols-[minmax(0,1fr)_48px] items-end gap-3">
+                      <div class="min-w-0">
+                        <p class="truncate text-[13px] text-ink-soft">{link.title}</p>
+                        <div class="mt-2 h-[3px] w-full overflow-hidden rounded-full bg-ink/8">
+                          <div
+                            class={`h-full rounded-full ${index === 0 ? 'bg-accent' : 'bg-ink/40'}`}
+                            style={`width: ${Math.round((link.clicks / peakClicks) * 100)}%`}
+                          />
+                        </div>
+                      </div>
+                      <p class="text-right font-mono text-[12px] tabular-nums text-ink-soft">
+                        {link.clicks}
+                      </p>
+                    </div>
+                  ))
+                ) : null
+              }
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="profile"
+          aria-labelledby="profile-heading"
+          class="mt-6 scroll-mt-24 rounded-panel border border-ink/8 bg-panel"
+        >
+          <div class="border-b border-ink/8 px-5 py-4 sm:px-6">
+            <h2 id="profile-heading" class="text-[14px] font-medium">Profile</h2>
+            <p class="mt-1 text-[12px] text-ink-mute">
+              Shown on your page and in link previews
+            </p>
+          </div>
+
+          <div
+            class="flex flex-col gap-7 px-5 py-5 sm:flex-row sm:gap-8 sm:px-6 sm:py-6"
+          >
+            <div class="flex shrink-0 flex-col gap-3">
+              <div id="avatar-preview-wrap" class="h-20 w-20">
+                {
+                  avatarUrl ? (
+                    <img
+                      id="avatar-preview-img"
+                      src={avatarUrl}
+                      alt={profile.name}
+                      class="h-20 w-20 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div
+                      id="avatar-preview-fallback"
+                      class="flex h-20 w-20 items-center justify-center rounded-full bg-raised font-mono text-[22px] text-ink-soft"
+                    >
+                      {initial}
+                    </div>
+                  )
+                }
+              </div>
+
               <div class="flex items-center gap-2">
                 <label
                   for="avatar-file-input"
-                  class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#27272A] bg-[#18181B] px-2.5 py-1.5 text-xs font-medium text-[#FAFAFA] transition-colors hover:border-[#3F3F46] hover:bg-[#27272A]"
+                  class="inline-flex h-8 cursor-pointer items-center gap-2 rounded-control border border-ink/10 px-3 text-[12px] font-medium text-ink-soft transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
                 >
-                  <LucideIcon name="upload" size={12} />
+                  <LucideIcon name="upload" size={16} />
                   <span>Upload</span>
                 </label>
                 <input
@@ -143,195 +238,208 @@ const bootstrapData = JSON.stringify({
                   id="remove-avatar-btn"
                   type="button"
                   class:list={[
-                    'cursor-pointer rounded-lg border border-[#27272A] px-2.5 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300',
+                    'h-8 cursor-pointer rounded-control px-3 text-[12px] font-medium text-ink-mute transition-colors duration-150 ease-calm hover:bg-negative/10 hover:text-negative',
                     !avatarUrl && 'hidden',
                   ]}
                 >
                   Remove
                 </button>
               </div>
-              <p class="text-[11px] text-[#71717A]">JPG, PNG, WebP · Max 5 MB</p>
-            </div>
-          </div>
 
-          <!-- Name & Bio form -->
-          <form id="profile-form" class="min-w-0 flex-1 space-y-4">
-            <div>
-              <label
-                for="profile-name-input"
-                class="mb-1.5 block text-xs font-medium text-[#A1A1AA]"
-              >
-                Display Name
-              </label>
-              <input
-                id="profile-name-input"
-                name="name"
-                type="text"
-                maxlength={80}
-                required
-                value={profile.name}
-                class="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-2 text-sm text-[#FAFAFA] placeholder-[#52525B] transition-colors focus:border-[#52525B] focus:outline-none"
-                placeholder="Your name"
-              />
+              <p class="font-mono text-[11px] text-ink-mute">JPG, PNG, WebP · 5 MB</p>
             </div>
 
-            <div>
-              <div class="mb-1.5 flex items-center justify-between">
+            <form id="profile-form" class="min-w-0 flex-1 space-y-4">
+              <div>
                 <label
-                  for="profile-bio-input"
-                  class="block text-xs font-medium text-[#A1A1AA]"
+                  for="profile-name-input"
+                  class="mb-2 block text-[12px] font-medium text-ink-soft"
                 >
-                  Bio
+                  Name
                 </label>
-                <span
-                  id="bio-char-count"
-                  class="text-[11px] text-[#71717A] tabular-nums"
-                >
-                  {profile.bio.length}/300
-                </span>
+                <input
+                  id="profile-name-input"
+                  name="name"
+                  type="text"
+                  maxlength={80}
+                  required
+                  value={profile.name}
+                  class="w-full rounded-control border border-ink/10 bg-canvas px-3 py-2 text-[14px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
+                  placeholder="Your name"
+                />
               </div>
-              <textarea
-                id="profile-bio-input"
-                name="bio"
-                rows={3}
-                maxlength={300}
-                class="w-full resize-y rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-2 text-sm text-[#FAFAFA] placeholder-[#52525B] transition-colors focus:border-[#52525B] focus:outline-none"
-                placeholder="A short line about what you do…"
-              >{profile.bio}</textarea>
-            </div>
 
-            <div class="flex items-center justify-end pt-1">
-              <button
-                id="profile-save-btn"
-                type="submit"
-                class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3.5 py-1.5 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-50"
+              <div>
+                <div class="mb-2 flex items-baseline justify-between gap-3">
+                  <label
+                    for="profile-bio-input"
+                    class="block text-[12px] font-medium text-ink-soft"
+                  >
+                    Bio
+                  </label>
+                  <span
+                    id="bio-char-count"
+                    class="font-mono text-[11px] text-ink-mute tabular-nums"
+                  >
+                    {profile.bio.length}/300
+                  </span>
+                </div>
+                <textarea
+                  id="profile-bio-input"
+                  name="bio"
+                  rows={3}
+                  maxlength={300}
+                  class="w-full resize-y rounded-control border border-ink/10 bg-canvas px-3 py-2 text-[14px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
+                  placeholder="A line about what you do">{profile.bio}</textarea>
+              </div>
+
+              <div class="flex justify-end pt-1">
+                <button
+                  id="profile-save-btn"
+                  type="submit"
+                  class="h-8 cursor-pointer rounded-control bg-ink px-3.5 text-[12px] font-medium text-canvas transition-colors duration-150 ease-calm hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Save profile
+                </button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section
+          id="links"
+          aria-labelledby="links-heading"
+          class="mt-6 scroll-mt-24 rounded-panel border border-ink/8 bg-panel"
+        >
+          <div
+            class="flex flex-wrap items-center justify-between gap-3 border-b border-ink/8 px-5 py-4 sm:px-6"
+          >
+            <div class="flex items-baseline gap-2.5">
+              <h2 id="links-heading" class="text-[14px] font-medium">Links</h2>
+              <span
+                id="links-count-badge"
+                class="font-mono text-[11px] text-ink-mute tabular-nums"
               >
-                Save profile
-              </button>
+                {links.length}
+              </span>
+              <span
+                id="reorder-hint"
+                class:list={[
+                  'hidden font-mono text-[11px] text-ink-mute',
+                  links.length > 1 && 'sm:inline',
+                ]}
+              >
+                · drag to reorder
+              </span>
             </div>
-          </form>
-        </div>
-      </section>
 
-      <!-- Links card -->
-      <section class="rounded-xl border border-[#27272A] bg-[#111113] p-5 sm:p-6">
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#27272A] pb-4">
-          <div class="flex items-center gap-2.5">
-            <h2 class="text-sm font-semibold text-[#FAFAFA]">Links</h2>
-            <span
-              id="links-count-badge"
-              class="rounded-md border border-[#27272A] bg-[#18181B] px-2 py-0.5 text-[11px] font-medium text-[#A1A1AA] tabular-nums"
+            <button
+              id="add-link-btn"
+              type="button"
+              class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-control bg-ink px-3 text-[12px] font-medium text-canvas transition-colors duration-150 ease-calm hover:bg-white"
             >
-              {links.length}
-            </span>
-            <span class="hidden text-xs text-[#71717A] sm:inline">
-              · Drag handle to reorder
-            </span>
+              <LucideIcon name="plus" size={16} />
+              <span>Add link</span>
+            </button>
           </div>
 
-          <button
-            id="add-link-btn"
-            type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#FAFAFA] px-3 py-1.5 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7]"
-          >
-            <LucideIcon name="plus" size={14} />
-            <span>Add link</span>
-          </button>
-        </div>
+          <div class="px-5 py-5 sm:px-6 sm:py-6">
+            <ul id="links-list" class="space-y-2">
+              {
+                links.map((link, index) => (
+                  <li data-link-id={link.id} class="admin-link-row group">
+                    <button
+                      type="button"
+                      aria-label="Drag to reorder"
+                      title="Drag to reorder"
+                      class="drag-handle"
+                    >
+                      <LucideIcon name="grip-vertical" size={16} />
+                    </button>
 
-        <ul id="links-list" class="space-y-2">
-          {
-            links.map((link) => (
-              <li
-                data-link-id={link.id}
-                class="group flex items-center gap-3 rounded-xl border border-[#27272A] bg-[#09090B] px-3 py-2.5 transition-colors hover:border-[#3F3F46]"
-              >
-                <button
-                  type="button"
-                  aria-label="Drag to reorder"
-                  title="Drag to reorder"
-                  class="drag-handle cursor-grab touch-none rounded p-1 text-[#52525B] transition-colors hover:text-[#A1A1AA] active:cursor-grabbing"
-                >
-                  <LucideIcon name="grip-vertical" size={16} />
-                </button>
+                    <span class="w-5 shrink-0 font-mono text-[11px] text-ink-mute tabular-nums">
+                      {String(index + 1).padStart(2, '0')}
+                    </span>
 
-                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#27272A] bg-[#111113] text-[#D4D4D8]">
-                  <Fragment set:html={link.iconSvg} />
-                </span>
+                    <span class="link-icon">
+                      <Fragment set:html={link.iconSvg} />
+                    </span>
 
-                <div class="min-w-0 flex-1">
-                  <p class="truncate text-sm font-medium text-[#FAFAFA]">
-                    {link.title}
-                  </p>
-                  <p class="truncate font-mono text-xs text-[#71717A]">
-                    {link.url}
-                  </p>
-                </div>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-[14px] font-medium text-ink">
+                        {link.title}
+                      </p>
+                      <p class="truncate font-mono text-[11px] text-ink-mute">
+                        {link.url}
+                      </p>
+                    </div>
 
-                <div
-                  title="Total clicks"
-                  class="hidden shrink-0 items-center gap-1 rounded-md border border-[#27272A] bg-[#111113] px-2 py-1 text-xs text-[#A1A1AA] tabular-nums sm:inline-flex"
-                >
-                  <LucideIcon name="mouse-pointer-click" size={12} class="text-[#71717A]" />
-                  <span>{link.clicks}</span>
-                </div>
+                    <p
+                      title="Clicks"
+                      class="hidden w-12 shrink-0 text-right font-mono text-[12px] text-ink-soft tabular-nums sm:block"
+                    >
+                      {link.clicks}
+                    </p>
 
-                <div class="flex shrink-0 items-center gap-1">
-                  <button
-                    type="button"
-                    data-action="edit"
-                    aria-label={`Edit ${link.title}`}
-                    title="Edit link"
-                    class="cursor-pointer rounded-lg p-1.5 text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]"
-                  >
-                    <LucideIcon name="pencil" size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    data-action="delete"
-                    aria-label={`Delete ${link.title}`}
-                    title="Delete link"
-                    class="cursor-pointer rounded-lg p-1.5 text-[#A1A1AA] transition-colors hover:bg-red-500/10 hover:text-red-400"
-                  >
-                    <LucideIcon name="trash-2" size={14} />
-                  </button>
-                </div>
-              </li>
-            ))
-          }
-        </ul>
+                    <div class="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        data-action="edit"
+                        aria-label={`Edit ${link.title}`}
+                        title="Edit link"
+                        class="row-action"
+                      >
+                        <LucideIcon name="pencil" size={16} />
+                      </button>
+                      <button
+                        type="button"
+                        data-action="delete"
+                        aria-label={`Delete ${link.title}`}
+                        title="Delete link"
+                        class="row-action"
+                      >
+                        <LucideIcon name="trash-2" size={16} />
+                      </button>
+                    </div>
+                  </li>
+                ))
+              }
+            </ul>
 
-        <div
-          id="links-empty-state"
-          class:list={[
-            'rounded-xl border border-dashed border-[#27272A] px-6 py-10 text-center',
-            links.length > 0 && 'hidden',
-          ]}
-        >
-          <p class="text-sm text-[#A1A1AA]">No links yet.</p>
-          <p class="mt-1 text-xs text-[#71717A]">
-            Click “Add link” to publish your first link.
-          </p>
-        </div>
-      </section>
-    </main>
+            <div
+              id="links-empty-state"
+              class:list={[
+                'rounded-row border border-dashed border-ink/12 px-5 py-8',
+                links.length > 0 && 'hidden',
+              ]}
+            >
+              <p class="text-[14px] text-ink-soft">No links yet</p>
+              <p class="mt-1 text-[12px] text-ink-mute">
+                Add one and it publishes to your page
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <p class="mt-8 font-mono text-[11px] text-ink-mute">
+          Bonsai · self-hosted
+        </p>
+      </main>
+    </div>
   </div>
 
-  <!-- Create / Edit Link Dialog -->
   <dialog
     id="link-modal"
-    class="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl border border-[#27272A] bg-[#111113] p-0 text-[#FAFAFA] shadow-2xl"
+    class="m-auto w-[calc(100%-2rem)] max-w-md rounded-panel border border-ink/10 bg-panel p-0 text-ink shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
   >
     <form id="link-modal-form" class="p-5 sm:p-6">
-      <div class="mb-4 flex items-center justify-between">
-        <h3 id="link-modal-title" class="text-base font-semibold text-[#FAFAFA]">
-          Add link
-        </h3>
+      <div class="flex items-center justify-between gap-3">
+        <h3 id="link-modal-title" class="text-[15px] font-medium">Add link</h3>
         <button
           id="link-modal-close"
           type="button"
-          aria-label="Close modal"
-          class="cursor-pointer rounded-lg p-1 text-[#71717A] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]"
+          aria-label="Close"
+          class="flex h-8 w-8 cursor-pointer items-center justify-center rounded-control text-ink-mute transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
         >
           <LucideIcon name="x" size={16} />
         </button>
@@ -340,14 +448,14 @@ const bootstrapData = JSON.stringify({
       <div
         id="link-modal-error"
         role="alert"
-        class="mb-4 hidden rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+        class="mt-4 hidden rounded-control border border-negative/30 bg-negative/10 px-3 py-2 text-[12px] text-negative"
       />
 
-      <div class="space-y-4">
+      <div class="mt-4 space-y-4">
         <div>
           <label
             for="link-title-input"
-            class="mb-1.5 block text-xs font-medium text-[#A1A1AA]"
+            class="mb-2 block text-[12px] font-medium text-ink-soft"
           >
             Title
           </label>
@@ -357,15 +465,15 @@ const bootstrapData = JSON.stringify({
             type="text"
             maxlength={120}
             required
-            class="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-2 text-sm text-[#FAFAFA] placeholder-[#52525B] focus:border-[#52525B] focus:outline-none"
-            placeholder="Personal Website"
+            class="w-full rounded-control border border-ink/10 bg-canvas px-3 py-2 text-[14px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
+            placeholder="Personal site"
           />
         </div>
 
         <div>
           <label
             for="link-url-input"
-            class="mb-1.5 block text-xs font-medium text-[#A1A1AA]"
+            class="mb-2 block text-[12px] font-medium text-ink-soft"
           >
             URL
           </label>
@@ -376,54 +484,59 @@ const bootstrapData = JSON.stringify({
             inputmode="url"
             maxlength={2048}
             required
-            class="w-full rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-2 font-mono text-xs text-[#FAFAFA] placeholder-[#52525B] focus:border-[#52525B] focus:outline-none"
+            class="w-full rounded-control border border-ink/10 bg-canvas px-3 py-2 font-mono text-[12px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
             placeholder="https://example.com"
           />
         </div>
 
         <div>
-          <div class="mb-1.5 flex items-center justify-between">
-            <span class="text-xs font-medium text-[#A1A1AA]">Lucide Icon</span>
-            <div class="inline-flex items-center gap-1.5 rounded-md border border-[#27272A] bg-[#09090B] px-2 py-0.5 text-xs text-[#FAFAFA]">
-              <span id="selected-icon-preview" class="flex items-center" />
-              <span id="selected-icon-name" class="font-mono text-[11px] text-[#A1A1AA]">
+          <div class="mb-2 flex items-center justify-between gap-3">
+            <span class="text-[12px] font-medium text-ink-soft">Icon</span>
+            <div class="flex items-center gap-2 rounded-control border border-ink/10 px-2 py-1">
+              <span id="selected-icon-preview" class="flex items-center text-ink-soft" />
+              <span
+                id="selected-icon-name"
+                class="font-mono text-[11px] text-ink-mute"
+              >
                 link
               </span>
             </div>
           </div>
 
-          <div class="relative mb-2">
-            <span class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[#71717A]">
-              <LucideIcon name="search" size={14} />
+          <div class="relative">
+            <span
+              class="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-ink-mute"
+            >
+              <LucideIcon name="search" size={16} />
             </span>
             <input
               id="icon-search-input"
               type="search"
               autocomplete="off"
-              class="w-full rounded-lg border border-[#27272A] bg-[#09090B] py-1.5 pr-3 pl-8 text-xs text-[#FAFAFA] placeholder-[#52525B] focus:border-[#52525B] focus:outline-none"
-              placeholder="Search Lucide icons (e.g. globe, mail, code, rocket)…"
+              class="w-full rounded-control border border-ink/10 bg-canvas py-2 pr-3 pl-9 text-[12px] text-ink transition-colors duration-150 ease-calm focus:border-accent/60 focus:outline-none"
+              placeholder="Search icons"
             />
           </div>
 
           <div
             id="icon-picker-grid"
-            class="bonsai-scroll grid max-h-44 grid-cols-6 gap-1.5 overflow-y-auto rounded-lg border border-[#27272A] bg-[#09090B] p-2 sm:grid-cols-8"
+            class="bonsai-scroll mt-2 grid max-h-44 grid-cols-6 gap-1 overflow-y-auto rounded-control border border-ink/10 bg-canvas p-2 sm:grid-cols-8"
           />
         </div>
       </div>
 
-      <div class="mt-6 flex items-center justify-end gap-2 border-t border-[#27272A] pt-4">
+      <div class="mt-6 flex items-center justify-end gap-2 border-t border-ink/8 pt-4">
         <button
           id="link-modal-cancel"
           type="button"
-          class="cursor-pointer rounded-lg border border-[#27272A] px-3.5 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]"
+          class="h-8 cursor-pointer rounded-control px-3 text-[12px] font-medium text-ink-mute transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
         >
           Cancel
         </button>
         <button
           id="link-modal-submit"
           type="submit"
-          class="cursor-pointer rounded-lg bg-[#FAFAFA] px-3.5 py-1.5 text-xs font-medium text-[#09090B] transition-colors hover:bg-[#E4E4E7] disabled:cursor-not-allowed disabled:opacity-50"
+          class="h-8 cursor-pointer rounded-control bg-ink px-3.5 text-[12px] font-medium text-canvas transition-colors duration-150 ease-calm hover:bg-white disabled:cursor-not-allowed disabled:opacity-50"
         >
           Save link
         </button>
@@ -431,40 +544,37 @@ const bootstrapData = JSON.stringify({
     </form>
   </dialog>
 
-  <!-- Delete Confirmation Dialog -->
   <dialog
     id="delete-modal"
-    class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl border border-[#27272A] bg-[#111113] p-5 text-[#FAFAFA] shadow-2xl"
+    class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-panel border border-ink/10 bg-panel p-5 text-ink shadow-[0_24px_80px_rgba(0,0,0,0.55)]"
   >
-    <h3 class="text-sm font-semibold text-[#FAFAFA]">Delete link</h3>
-    <p class="mt-2 text-xs leading-relaxed text-[#A1A1AA]">
-      Are you sure you want to delete{' '}
-      <span id="delete-link-name" class="font-medium text-[#FAFAFA]" />? This
-      action cannot be undone.
+    <h3 class="text-[15px] font-medium">Delete link</h3>
+    <p class="mt-2 text-[13px] leading-6 text-ink-soft">
+      <span id="delete-link-name" class="text-ink" /> is removed from your page,
+      and its clicks leave the total with it. This cannot be undone.
     </p>
     <div class="mt-5 flex items-center justify-end gap-2">
       <button
         id="delete-modal-cancel"
         type="button"
-        class="cursor-pointer rounded-lg border border-[#27272A] px-3 py-1.5 text-xs font-medium text-[#A1A1AA] transition-colors hover:bg-[#18181B] hover:text-[#FAFAFA]"
+        class="h-8 cursor-pointer rounded-control px-3 text-[12px] font-medium text-ink-mute transition-colors duration-150 ease-calm hover:bg-raised hover:text-ink"
       >
         Cancel
       </button>
       <button
         id="delete-modal-confirm"
         type="button"
-        class="cursor-pointer rounded-lg bg-red-500/90 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+        class="h-8 cursor-pointer rounded-control bg-negative/90 px-3.5 text-[12px] font-medium text-canvas transition-colors duration-150 ease-calm hover:bg-negative disabled:cursor-not-allowed disabled:opacity-50"
       >
         Delete
       </button>
     </div>
   </dialog>
 
-  <!-- Toast container -->
   <div
     id="toast-root"
     aria-live="polite"
-    class="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col gap-2"
+    class="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2"
   />
 
   <script

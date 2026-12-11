@@ -33,6 +33,6 @@ export async function readJsonBody(
 export function enrichLink(link: LinkItem): LinkWithIcon {
   return {
     ...link,
-    iconSvg: renderIconSvg(link.icon, { size: 18 }),
+    iconSvg: renderIconSvg(link.icon, { size: 16 }),
   };
 }

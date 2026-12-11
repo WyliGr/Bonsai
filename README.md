@@ -2,7 +2,7 @@
 
 # Bonsai
 
-A lightweight, self-hosted link-in-bio web application with a Linear-inspired dark mode aesthetic and dynamic admin dashboard.
+A lightweight, self-hosted link-in-bio web application: a warm graphite page that lists one person's links in order, and an admin dashboard where the clicks per link are the figure that matters.
 
 ## Stack
 

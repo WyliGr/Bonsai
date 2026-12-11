@@ -100,7 +100,7 @@ export function renderIconSvg(
   const normalized = normalizeIconName(name);
   const node = ICON_MAP.get(normalized) ?? ICON_MAP.get('link') ?? [];
   const size = options.size ?? 18;
-  const strokeWidth = options.strokeWidth ?? 1.75;
+  const strokeWidth = options.strokeWidth ?? 1.5;
   const classAttr = options.className
     ? ` class="${escapeAttr(options.className)}"`
     : '';
