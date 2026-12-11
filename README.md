@@ -1,69 +1,59 @@
-<img src="assets/icon.svg" width="64" height="64" alt="Bonsai logo">
+<img src="assets/icon.svg" width="56" height="56" alt="Bonsai logo">
 
 # Bonsai
 
-A lightweight, self-hosted link-in-bio web application: warm graphite pages with customizable slugs, per-page profiles and ordered links, and an admin dashboard where the clicks per link are the figure that matters.
+A lightweight, self-hosted link-in-bio app with multiple custom-slug pages, per-page profiles, and built-in click analytics.
 
-## Stack
+`Astro 7` · `Tailwind CSS v4` · `Node.js SQLite` · `Lucide` · `Docker`
 
-- **Framework:** Astro 7 SSR (`output: 'server'` with `@astrojs/node` standalone)
-- **Styling:** Tailwind CSS v4
-- **Icons:** Lucide Icons (`lucide`)
-- **Database:** Native Node.js SQLite (`node:sqlite`, zero native compilation)
-- **Drag & Drop:** `SortableJS`
+![Bonsai public page](assets/screenshots/public-page.png)
 
 ## Features
 
-- **Multiple Custom-Slug Pages (`/` & `/<slug>`):** Create independent link-in-bio pages (e.g., `/pers`, `/pro`), each with its own custom slug, profile photo, name, bio, ordered link cards with Lucide icons, click tracking via `/go/[id]`, and per-page OpenGraph tags (`og:title`, `og:description`, `og:image`, `og:url`). One designated default page is served at `/` as well as `/<slug>`, and public pages remain completely isolated from one another.
-- **Admin Dashboard (`/admin`):** Protected by single-user authentication (`/admin/login`) with `HttpOnly`, `SameSite=Lax` HMAC-signed session cookies. Switch between pages, create/delete pages, set the default `/` page, and customize each page independently.
-- **Profile & Media Management:** Edit each page's name, URL slug, and bio, and upload a per-page JPG, PNG, or WebP profile picture (validated via magic bytes and size limit; replacing, removing, or deleting a page deletes obsolete files from disk automatically).
-- **Link Management & Analytics:** Create, edit, delete, pick any Lucide icon, drag-and-drop reorder links per page with immediate SQLite persistence (including automatic migration from single-page databases), and view per-page and per-link click counts.
+- **Multiple Custom-Slug Pages** — Serve a default page at `/` and create independent pages at `/pers`, `/pro`, etc., each with its own avatar, bio, links, and OpenGraph tags.
+- **Click Analytics** — Track clicks per link via `/go/[id]` and compare performance across each page.
+- **Admin Dashboard (`/admin`)** — Drag-and-drop link reordering, Lucide icon search, slug management, and automatic disk cleanup when replacing or deleting avatars.
+- **Zero External Database** — Powered by built-in `node:sqlite` with all data and uploads stored in `./data`.
 
-## Quick Start (Local)
+## Screenshots
 
-1. Copy the example environment file and configure your credentials:
+### Admin Dashboard
 
-   ```bash
-   cp .env.example .env
-   ```
+![Bonsai admin dashboard](assets/screenshots/admin-dashboard.png)
 
-2. Install dependencies and start the development server (Node.js 22.23+ / 24+):
+| Create custom-slug pages | Independent `/pro` page |
+| :---: | :---: |
+| ![New page modal](assets/screenshots/new-page-modal.png) | ![Public custom page](assets/screenshots/public-pro.png) |
 
-   ```bash
-   npm install
-   npm run dev
-   ```
+## Quick Start
 
-3. For production locally:
+### Docker (Recommended)
 
-   ```bash
-   npm run build
-   npm start
-   ```
+```bash
+cp .env.example .env
+# Edit .env with your credentials and PUBLIC_SITE_URL
+docker compose up -d --build
+```
 
-## Docker Deployment
+Open `/` for your public page and `/admin` to manage pages and links. Database and uploaded images persist in `./data`.
 
-1. Create `.env` from `.env.example` and set strong values for `ADMIN_USER`, `ADMIN_PASSWORD`, `SESSION_SECRET`, and `PUBLIC_SITE_URL`:
+### Local (Node.js 22.23+ / 24+)
 
-   ```bash
-   cp .env.example .env
-   ```
+```bash
+cp .env.example .env
+npm install
+npm run dev
+```
 
-2. Build and start the container:
+For a local production build, run `npm run build` followed by `npm start`.
 
-   ```bash
-   docker compose up -d --build
-   ```
-
-Both the SQLite database (`bonsai.db`) and uploaded profile pictures (`uploads/`) are persisted in `./data` mounted to `/app/data`.
-
-## Environment Variables
+## Configuration
 
 | Variable | Description | Default |
 | --- | --- | --- |
 | `ADMIN_USER` | Admin login username | *(required)* |
 | `ADMIN_PASSWORD` | Admin login password | *(required)* |
-| `SESSION_SECRET` | Secret key used to sign session cookies | *(required)* |
-| `PUBLIC_SITE_URL` | Public base URL for absolute `og:image` / `og:url` tags | Request origin |
+| `SESSION_SECRET` | Secret key for signing session cookies | *(required)* |
+| `PUBLIC_SITE_URL` | Base URL for `og:image` and `og:url` tags | Request origin |
 | `PORT` | HTTP server port | `4321` |
-| `DATA_DIR` | Directory for SQLite database and uploaded avatars | `./data` |
+| `DATA_DIR` | Directory for `bonsai.db` and `uploads/` | `./data` |
